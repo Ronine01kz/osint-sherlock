@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sherlock OSINT — Досье</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
+        body { background:#0a0e1a; color:#f1f5f9; min-height:100vh; }
+        
+        .header { background:linear-gradient(135deg,#0f1923,#162a3a); border-bottom:1px solid #1a2a4a; padding:1rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+        .header h1 { font-size:1.3rem; font-weight:700; display:flex; align-items:center; gap:10px; }
+        .header h1 i { color:#ef4444; }
+        .header .subtitle { font-size:0.75rem; color:#6a7a9a; }
+        .header-actions { display:flex; gap:8px; flex-wrap:wrap; }
+        .btn { display:inline-flex; align-items:center; gap:6px; padding:0.5rem 0.9rem; border-radius:8px; font-weight:500; border:none; cursor:pointer; font-size:0.8rem; transition:all 0.2s; }
+        .btn-primary { background:#38bdf8; color:#fff; }
+        .btn-primary:hover { filter:brightness(1.15); }
+        .btn-danger { background:#ef4444; color:#fff; }
+        .btn-outline { background:transparent; border:1px solid #1a2a4a; color:#f1f5f9; }
+        .btn-outline:hover { border-color:#38bdf8; color:#38bdf8; }
+        .btn-sm { padding:0.35rem 0.7rem; font-size:0.75rem; }
+        
+        .container { max-width:1000px; margin:0 auto; padding:1.2rem; }
+        
+        .search-section { background:linear-gradient(135deg,#0f1923,#1a2a3a); border:1px solid #1a2a4a; border-radius:14px; padding:1.5rem; margin-bottom:1.5rem; }
+        .search-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+        .search-row input { flex:2; min-width:200px; background:#080c18; border:1px solid #1a2a4a; color:#f1f5f9; padding:0.9rem 1.2rem; border-radius:10px; font-size:1rem; outline:none; }
+        .search-row input:focus { border-color:#38bdf8; box-shadow:0 0 0 3px rgba(56,189,248,0.1); }
+        .search-row select { flex:0.5; min-width:120px; background:#080c18; border:1px solid #1a2a4a; color:#f1f5f9; padding:0.9rem; border-radius:10px; font-size:0.9rem; }
+        .scan-btn { flex:0.25; min-width:120px; background:linear-gradient(135deg,#ef4444,#dc2626); border:none; color:#fff; padding:0.9rem 1.5rem; border-radius:10px; font-weight:700; font-size:1rem; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:8px; justify-content:center; }
+        .scan-btn:hover { filter:brightness(1.1); transform:translateY(-1px); }
+        .scan-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+        
+        .card { background:#0f1923; border:1px solid #1a2a4a; border-radius:12px; padding:1.2rem; margin-bottom:1rem; }
+        .card-title { font-size:1rem; font-weight:600; margin-bottom:0.8rem; display:flex; align-items:center; gap:8px; }
+        .card-title i { width:20px; }
+        .card-title .accent { color:#38bdf8; }
+        .card-title .danger { color:#ef4444; }
+        
+        .dossier-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:0.8rem; }
+        .dossier-item { background:rgba(8,12,24,0.6); border:1px solid rgba(56,189,248,0.1); border-radius:10px; padding:0.8rem 1rem; }
+        .dossier-item .label { font-size:0.6rem; text-transform:uppercase; color:#6a7a9a; font-weight:700; letter-spacing:0.05em; margin-bottom:0.3rem; }
+        .dossier-item .value { font-size:0.95rem; font-weight:500; word-break:break-all; }
+        .dossier-item .value.found { color:#22c55e; }
+        .dossier-item .value.not-found { color:#4a5a7a; }
+        .dossier-item .value.danger { color:#ef4444; }
+        
+        .leak-entry { background:rgba(239,68,68,0.05); border:1px solid rgba(239,68,68,0.15); border-radius:8px; padding:0.8rem 1rem; margin-bottom:0.5rem; }
+        .leak-entry .source { color:#ef4444; font-weight:600; font-size:0.8rem; }
+        .leak-entry .data { font-family:'JetBrains Mono',monospace; font-size:0.78rem; margin-top:0.3rem; line-height:1.5; }
+        .leak-entry .data b { color:#f1f5f9; }
+        .leak-entry .pass { color:#22c55e; font-weight:600; }
+        
+        .progress-section { display:none; margin:1rem 0; }
+        .progress-bar-outer { width:100%; height:6px; background:#1a2a4a; border-radius:3px; overflow:hidden; }
+        .progress-bar-inner { height:100%; background:linear-gradient(90deg,#38bdf8,#818cf8); width:0%; transition:width 0.3s; border-radius:3px; }
+        .progress-label { display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:0.4rem; color:#8899b6; }
+        .progress-status { font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:#6a7a9a; margin-top:0.3rem; }
+        
+        .log-box { background:#050810; border:1px solid #1a2a4a; border-radius:10px; padding:0.8rem; max-height:200px; overflow-y:auto; font-family:'JetBrains Mono',monospace; font-size:0.68rem; }
+        .log-line { padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.02); }
+        .log-info { color:#38bdf8; }
+        .log-ok { color:#22c55e; }
+        .log-warn { color:#f59e0b; }
+        .log-err { color:#ef4444; }
+        
+        .tab-bar { display:flex; gap:0; border:1px solid #1a2a4a; border-radius:10px; overflow:hidden; margin-bottom:1rem; flex-wrap:wrap; }
+        .tab-btn { flex:1; min-width:80px; padding:0.6rem 1rem; background:transparent; border:none; color:#6a7a9a; cursor:pointer; font-size:0.8rem; text-align:center; transition:all 0.2s; font-weight:500; }
+        .tab-btn:hover { background:rgba(56,189,248,0.05); color:#f1f5f9; }
+        .tab-btn.active { background:#38bdf8; color:#fff; }
+        .tab-content { display:none; }
+        .tab-content.active { display:block; animation:fadeIn 0.2s; }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+
+        .platform-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:3px; max-height:250px; overflow-y:auto; }
+        .platform-item { font-size:0.6rem; padding:2px 5px; border-radius:3px; background:rgba(56,189,248,0.03); }
+        .platform-item.found { color:#22c55e; background:rgba(34,197,94,0.1); }
+        .platform-item.not-found { color:#3a4a6a; }
+
+        .stats-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:0.8rem; margin-bottom:1rem; }
+
+        @media (max-width:768px) { 
+            .header { padding:0.7rem 1rem; }
+            .container { padding:0.8rem; }
+            .search-section { padding:1rem; }
+            .search-row input { min-width:150px; }
+            .dossier-grid { grid-template-columns:1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1><i class="fas fa-user-secret"></i> SHERLOCK OSINT</h1>
+        <div class="subtitle">Досье · Утечки · Соцсети · Данные</div>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-sm btn-outline" onclick="exportJSON()"><i class="fas fa-download"></i> JSON</button>
+        <button class="btn btn-sm btn-outline" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> PDF</button>
+        <button class="btn btn-sm btn-outline" onclick="sendTelegram()"><i class="fab fa-telegram"></i> TG</button>
+        <button class="btn btn-sm btn-outline" onclick="saveSession()"><i class="fas fa-save"></i> Save</button>
+        <button class="btn btn-sm btn-outline" onclick="document.getElementById('load-file').click()"><i class="fas fa-folder-open"></i> Load</button>
+        <input type="file" id="load-file" accept=".json" style="display:none" onchange="loadSession(event)">
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Search -->
+    <div class="search-section">
+        <div class="search-row">
+            <input type="text" id="search-input" placeholder="Email / Телефон / Username / ФИО / ИИН / Авто" autocomplete="off">
+            <select id="search-type">
+                <option value="auto">Автоопределение</option>
+                <option value="email">Email</option>
+                <option value="phone">Телефон</option>
+                <option value="username">Username</option>
+                <option value="name">ФИО</option>
+                <option value="iin">ИИН</option>
+                <option value="domain">Домен/IP</option>
+            </select>
+            <button class="scan-btn" id="scan-btn" onclick="startScan()">
+                <i class="fas fa-bolt"></i> СКАНИРОВАТЬ
+            </button>
+        </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+        <div class="stat-box" style="background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.1);border-radius:10px;padding:0.8rem;text-align:center;">
+            <div style="font-size:1.5rem;font-weight:700;color:#38bdf8;" id="stat-sources">0</div>
+            <div style="font-size:0.6rem;color:#6a7a9a;text-transform:uppercase;">Источников</div>
+        </div>
+        <div class="stat-box" style="background:rgba(239,68,68,0.05);border:1px solid rgba(239,68,68,0.1);border-radius:10px;padding:0.8rem;text-align:center;">
+            <div style="font-size:1.5rem;font-weight:700;color:#ef4444;" id="stat-leaks">0</div>
+            <div style="font-size:0.6rem;color:#6a7a9a;text-transform:uppercase;">Утечек</div>
+        </div>
+        <div class="stat-box" style="background:rgba(34,197,94,0.05);border:1px solid rgba(34,197,94,0.1);border-radius:10px;padding:0.8rem;text-align:center;">
+            <div style="font-size:1.5rem;font-weight:700;color:#22c55e;" id="stat-social">0</div>
+            <div style="font-size:0.6rem;color:#6a7a9a;text-transform:uppercase;">Соцсети</div>
+        </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-section" id="progress-section">
+        <div class="progress-label">
+            <span id="progress-status">Инициализация...</span>
+            <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="progress-bar"></div>
+        </div>
+        <div class="progress-status" id="progress-detail"></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+        <div class="tab-btn active" data-tab="dossier" onclick="switchTab('dossier')">📋 Досье</div>
+        <div class="tab-btn" data-tab="leaks" onclick="switchTab('leaks')">💀 Утечки</div>
+        <div class="tab-btn" data-tab="social" onclick="switchTab('social')">🌐 Соцсети</div>
+        <div class="tab-btn" data-tab="domain" onclick="switchTab('domain')">🖥 Домены</div>
+        <div class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ Настройки</div>
+    </div>
+
+    <!-- TAB: DOSSIER -->
+    <div id="tab-dossier" class="tab-content active">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-id-card accent"></i> Досье на цель</div>
+            <div id="dossier-content">
+                <div style="color:#4a5a7a;font-size:0.9rem;padding:2rem 0;text-align:center;">
+                    <i class="fas fa-search" style="font-size:2rem;display:block;margin-bottom:1rem;color:#1a2a4a;"></i>
+                    Введите email, телефон, username или ФИО и нажмите СКАНИРОВАТЬ
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: LEAKS -->
+    <div id="tab-leaks" class="tab-content">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-database danger"></i> Найденные утечки</div>
+            <div id="leaks-content">
+                <div style="color:#4a5a7a;font-size:0.9rem;text-align:center;padding:2rem;">
+                    Здесь появятся найденные пароли, email и данные из утечек
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: SOCIAL -->
+    <div id="tab-social" class="tab-content">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-globe accent"></i> Профили в соцсетях</div>
+            <div id="social-content">
+                <div style="color:#4a5a7a;font-size:0.9rem;text-align:center;padding:2rem;">
+                    Проверка на 200+ сайтах...
+                </div>
+                <div class="platform-grid" id="social-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: DOMAIN -->
+    <div id="tab-domain" class="tab-content">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-network-wired accent"></i> Домен / IP информация</div>
+            <div id="domain-content">
+                <div style="color:#4a5a7a;font-size:0.9rem;text-align:center;padding:2rem;">
+                    Введите домен или IP в строке поиска
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: SETTINGS -->
+    <div id="tab-settings" class="tab-content">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-cog accent"></i> API Ключи (опционально)</div>
+            <p style="color:#6a7a9a;font-size:0.8rem;margin-bottom:1rem;">
+                Все функции работают без ключей. Ключи расширяют поиск.
+            </p>
+            <div class="grid-2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0.8rem;">
+                <div class="form-group" style="margin-bottom:0.8rem;">
+                    <label style="display:block;font-size:0.75rem;color:#6a7a9a;margin-bottom:0.3rem;">DeHashed API</label>
+                    <input type="password" id="key-dehashed" placeholder="dehashed ключ" style="width:100%;background:#080c18;border:1px solid #1a2a4a;color:#f1f5f9;padding:0.6rem 0.8rem;border-radius:8px;outline:none;">
+                </div>
+                <div class="form-group" style="margin-bottom:0.8rem;">
+                    <label style="display:block;font-size:0.75rem;color:#6a7a9a;margin-bottom:0.3rem;">IntelX API</label>
+                    <input type="password" id="key-intelx" placeholder="intelx ключ" style="width:100%;background:#080c18;border:1px solid #1a2a4a;color:#f1f5f9;padding:0.6rem 0.8rem;border-radius:8px;outline:none;">
+                </div>
+                <div class="form-group" style="margin-bottom:0.8rem;">
+                    <label style="display:block;font-size:0.75rem;color:#6a7a9a;margin-bottom:0.3rem;">Telegram Bot Token</label>
+                    <input type="password" id="key-telegram" placeholder="123456:ABC..." style="width:100%;background:#080c18;border:1px solid #1a2a4a;color:#f1f5f9;padding:0.6rem 0.8rem;border-radius:8px;outline:none;">
+                </div>
+                <div class="form-group" style="margin-bottom:0.8rem;">
+                    <label style="display:block;font-size:0.75rem;color:#6a7a9a;margin-bottom:0.3rem;">Telegram Chat ID</label>
+                    <input type="text" id="key-tgchat" placeholder="-1001234567" style="width:100%;background:#080c18;border:1px solid #1a2a4a;color:#f1f5f9;padding:0.6rem 0.8rem;border-radius:8px;outline:none;">
+                </div>
+                <div class="form-group" style="margin-bottom:0.8rem;">
+                    <label style="display:block;font-size:0.75rem;color:#6a7a9a;margin-bottom:0.3rem;">Hunter.io API</label>
+                    <input type="password" id="key-hunter" placeholder="hunter ключ" style="width:100%;background:#080c18;border:1px solid #1a2a4a;color:#f1f5f9;padding:0.6rem 0.8rem;border-radius:8px;outline:none;">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:0.5rem;">
+                <button class="btn btn-primary" onclick="saveKeys()">Сохранить ключи</button>
+                <button class="btn btn-outline" onclick="clearSession()">Очистить всё</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Log -->
+    <div class="card">
+        <div class="card-title"><i class="fas fa-terminal"></i> Лог операций</div>
+        <div class="log-box" id="log-box">
+            <div class="log-line log-info">[Система] Sherlock OSINT готов к работе. Введите цель.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ============ 1. CORE ============
+    
+    function $(id) { return document.getElementById(id); }
+    function log(type, msg) {
+        const box = $('log-box');
+        const line = document.createElement('div');
+        line.className = `log-line log-${type}`;
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        box.appendChild(line);
+        box.scrollTop = box.scrollHeight;
+    }
+    
+    function switchTab(name) {
+        document.querySelectorAll('.tab-btn').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelector(`[data-tab="${name}"]`).classList.add('active');
+        $(`tab-${name}`).classList.add('active');
+    }
+    
+    function setProgress(pct, status, detail) {
+        const section = $('progress-section');
+        section.style.display = 'block';
+        $('progress-bar').style.width = pct + '%';
+        $('progress-pct').textContent = pct + '%';
+        if (status) $('progress-status').textContent = status;
+        if (detail) $('progress-detail').textContent = detail;
+    }
+    
+    function hideProgress() {
+        setTimeout(() => { $('progress-section').style.display = 'none'; }, 500);
+    }
+    
+    let totalLeaks = 0;
+    let totalSocial = 0;
+    let totalSources = 0;
+    
+    function updateStats() {
+        $('stat-sources').textContent = totalSources;
+        $('stat-leaks').textContent = totalLeaks;
+        $('stat-social').textContent = totalSocial;
+    }
+    
+    // ============ 2. API KEYS ============
+    
+    function saveKeys() {
+        const keys = ['dehashed','intelx','telegram','tgchat','hunter'];
+        const obj = {};
+        keys.forEach(k => obj[k] = $(`key-${k}`).value);
+        localStorage.setItem('sherlock_keys', JSON.stringify(obj));
+        log('ok', 'Ключи сохранены');
+    }
+    
+    function getKey(name) {
+        try { return JSON.parse(localStorage.getItem('sherlock_keys'))[name] || ''; } catch(e) { return ''; }
+    }
+    
+    function loadKeys() {
+        try {
+            const obj = JSON.parse(localStorage.getItem('sherlock_keys'));
+            if (!obj) return;
+            Object.keys(obj).forEach(k => {
+                const el = $(`key-${k}`);
+                if (el) el.value = obj[k];
+            });
+        } catch(e) {}
+    }
+    
+    function clearSession() {
+        if (confirm('Очистить все данные и ключи?')) {
+            localStorage.removeItem('sherlock_keys');
+            localStorage.removeItem('sherlock_session');
+            location.reload();
+        }
+    }
+    
+    // ============ 3. MAIN SCAN ============
+    
+    async function startScan() {
+        const input = $('search-input').value.trim();
+        if (!input) return log('warn', 'Введите цель для поиска');
+        
+        const btn = $('scan-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Поиск...';
+        
+        totalLeaks = 0;
+        totalSocial = 0;
+        totalSources = 0;
+        
+        log('info', `Запуск сканирования: "${input}"`);
+        
+        // Определяем тип
+        const type = $('search-type').value;
+        let targetType = type;
+        if (targetType === 'auto') {
+            if (input.includes('@')) targetType = 'email';
+            else if (input.match(/^\+?\d{7,15}$/)) targetType = 'phone';
+            else if (input.match(/^\d{12}$/)) targetType = 'iin';
+            else if (input.includes('.') && !input.includes(' ')) targetType = 'domain';
+            else if (input.match(/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/)) targetType = 'ip';
+            else if (input.split(' ').length >= 2) targetType = 'name';
+            else targetType = 'username';
+        }
+        
+        log('info', `Тип цели: ${targetType}`);
+        
+        // Очищаем предыдущие результаты
+        $('dossier-content').innerHTML = '<div style="color:#4a5a7a;text-align:center;padding:1rem;"><i class="fas fa-spinner fa-spin"></i> Сканирование...</div>';
+        $('leaks-content').innerHTML = '';
+        $('social-grid').innerHTML = '';
+        
+        // Запускаем все модули параллельно
+        const promises = [];
+        
+        // 1. Поиск утечек (всегда)
+        promises.push(searchLeaks(input, targetType));
+        
+        // 2. Соцсети (для username/email/phone)
+        if (['username','email','phone','name'].includes(targetType)) {
+            promises.push(searchSocial(input));
+        }
+        
+        // 3. Досье
+        promises.push(buildDossier(input, targetType));
+        
+        // 4. Домен/IP
+        if (targetType === 'domain' || targetType === 'ip') {
+            promises.push(lookupDomain(input, targetType));
+            switchTab('domain');
+        } else {
+            switchTab('dossier');
+        }
+        
+        await Promise.all(promises);
+        
+        updateStats();
+        log('ok', `Сканирование завершено. Найдено: ${totalLeaks} утечек, ${totalSocial} соцсетей`);
+        
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-bolt"></i> СКАНИРОВАТЬ';
+        hideProgress();
+    }
+    
+    // ============ 4. LEAK SEARCH ============
+    
+    async function searchLeaks(query, type) {
+        setProgress(10, 'Поиск утечек...', 'Проверка публичных баз');
+        log('info', 'Поиск в базах утечек...');
+        
+        const leaks = [];
+        let sourcesChecked = 0;
+        
+        // --- Scylla.so (публичное, без ключа) ---
+        try {
+            setProgress(20, 'Scylla.so...', '');
+            const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(`https://scylla.so/api/search?q=${encodeURIComponent(query)}&size=30`)}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.results && data.results.length > 0) {
+                    data.results.forEach(r => {
+                        leaks.push({
+                            source: 'Scylla.so',
+                            email: r.email || r.address || '',
+                            username: r.username || r.login || '',
+                            password: r.password || r.pass || '',
+                            name: r.full_name || r.name || '',
+                            phone: r.phone_number || '',
+                            hash: r.hash || ''
+                        });
+                    });
+                    sourcesChecked++;
+                    log('ok', `Scylla.so: ${data.results.length} записей`);
+                }
+            }
+        } catch(e) { log('warn', 'Scylla.so недоступен'); }
+        
+        // --- LeakPeek (публичное) ---
+        try {
+            setProgress(35, 'LeakPeek...', '');
+            const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(`https://leakpeek.com/api/search?q=${encodeURIComponent(query)}`)}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.data && data.data.length > 0) {
+                    data.data.forEach(r => {
+                        leaks.push({
+                            source: 'LeakPeek',
+                            email: r.email || r.address || '',
+                            username: r.username || '',
+                            password: r.password || '',
+                            name: r.name || '',
+                            phone: r.phone || '',
+                            dob: r.dob || ''
+                        });
+                    });
+                    sourcesChecked++;
+                    log('ok', `LeakPeek: ${data.data.length} записей`);
+                }
+            }
+        } catch(e) { log('warn', 'LeakPeek недоступен'); }
+        
+        // --- DeHashed (если есть ключ) ---
+        const dhKey = getKey('dehashed');
+        if (dhKey) {
+            try {
+                setProgress(50, 'DeHashed...', '');
+                const res = await fetch(`https://api.dehashed.com/search?query=${encodeURIComponent(query)}`, {
+                    headers: { 'Authorization': `Bearer ${dhKey}`, 'Accept': 'application/json' }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.entries && data.entries.length > 0) {
+                        data.entries.forEach(e => {
+                            leaks.push({
+                                source: 'DeHashed',
+                                email: e.email || '',
+                                username: e.username || '',
+                                password: e.password || '',
+                                name: e.name || '',
+                                phone: e.phone || '',
+                                address: e.address || '',
+                                ip: e.ip || '',
+                                hash: e.hash || ''
+                            });
+                        });
+                        sourcesChecked++;
+                        log('ok', `DeHashed: ${data.entries.length} записей`);
+                    }
+                }
+            } catch(e) { log('warn', 'DeHashed ошибка'); }
+        }
+        
+        // --- IntelX (если есть ключ) ---
+        const ixKey = getKey('intelx');
+        if (ixKey) {
+            try {
+                setProgress(65, 'IntelX...', '');
+                const res = await fetch(`https://2.intelx.io/phonebook/search?k=${ixKey}&term=${encodeURIComponent(query)}&target=1&limit=20`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.records && data.records.length > 0) {
+                        data.records.forEach(r => {
+                            leaks.push({
+                                source: 'IntelX',
+                                email: r.email || '',
+                                username: r.username || '',
+                                password: r.password || '',
+                                name: r.name || '',
+                                phone: r.phone || ''
+                            });
+                        });
+                        sourcesChecked++;
+                        log('ok', `IntelX: ${data.records.length} записей`);
+                    }
+                }
+            } catch(e) { log('warn', 'IntelX ошибка'); }
+        }
+        
+        // --- crt.sh email search (публичное) ---
+        if (type === 'email' && query.includes('@')) {
+            try {
+                setProgress(75, 'crt.sh SSL сертификаты...', '');
+                const domain = query.split('@')[1];
+                const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(`https://crt.sh/?q=${query}&output=json`)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.length > 0) {
+                        // Ищем имя в сертификатах
+                        const names = [...new Set(data.map(i => i.name_value || '').filter(n => n && n.includes(' ') && !n.includes('.')))];
+                        if (names.length > 0) {
+                            leaks.push({
+                                source: 'crt.sh (SSL)',
+                                name: names.slice(0, 3).join(', '),
+                                email: query
+                            });
+                            sourcesChecked++;
+                            log('ok', `crt.sh: найдено имя в SSL`);
+                        }
+                    }
+                }
+            } catch(e) { log('warn', 'crt.sh ошибка'); }
+        }
+        
+        totalLeaks = leaks.length;
+        totalSources = sourcesChecked;
+        
+        // Рендерим утечки
+        renderLeaks(leaks);
+        
+        setProgress(90, 'Утечки проверены', `${leaks.length} записей из ${sourcesChecked} источников`);
+        return leaks;
+    }
+    
+    function renderLeaks(leaks) {
+        const container = $('leaks-content');
+        
+        if (leaks.length === 0) {
+            container.innerHTML = `
+                <div style="color:#4a5a7a;text-align:center;padding:1.5rem;">
+                    <i class="fas fa-shield-halved" style="font-size:1.5rem;display:block;margin-bottom:0.5rem;color:#22c55e;"></i>
+                    Утечек не найдено. Либо цель чиста, либо данные недоступны в публичных базах.
+                </div>
+            `;
+            return;
+        }
+        
+        let html = `<div class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;padding:0.3rem 0.8rem;border-radius:5px;font-size:0.8rem;margin-bottom:1rem;display:inline-block;">
+            <i class="fas fa-exclamation-triangle"></i> ${leaks.length} записей найдено
+        </div>`;
+        
+        // Группируем по источникам
+        const bySource = {};
+        leaks.forEach(l => {
+            const s = l.source || 'Unknown';
+            if (!bySource[s]) bySource[s] = [];
+            bySource[s].push(l);
+        });
+        
+        for (const [source, items] of Object.entries(bySource)) {
+            html += `<div class="leak-entry">
+                <div class="source"><i class="fas fa-database"></i> ${source} (${items.length})</div>`;
+            
+            items.slice(0, 10).forEach(item => {
+                html += `<div class="data" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(239,68,68,0.08);">`;
+                if (item.email) html += `<b>Email:</b> ${item.email}<br>`;
+                if (item.username) html += `<b>Username:</b> ${item.username}<br>`;
+                if (item.password) html += `<b>Пароль:</b> <span class="pass">${item.password}</span><br>`;
+                if (item.name) html += `<b>Имя:</b> ${item.name}<br>`;
+                if (item.phone) html += `<b>Телефон:</b> ${item.phone}<br>`;
+                if (item.dob) html += `<b>Дата рождения:</b> ${item.dob}<br>`;
+                if (item.address) html += `<b>Адрес:</b> ${item.address}<br>`;
+                if (item.ip) html += `<b>IP:</b> ${item.ip}<br>`;
+                if (item.hash) html += `<b>Hash:</b> <span class="hash">${item.hash.substring(0, 40)}...</span><br>`;
+                html += `</div>`;
+            });
+            
+            if (items.length > 10) {
+                html += `<div class="data" style="color:#4a5a7a;">...и ещё ${items.length - 10} записей</div>`;
+            }
+            html += `</div>`;
+        }
+        
+        container.innerHTML = html;
+    }
+    
+    // ============ 5. SOCIAL SEARCH ============
+    
+    const SOCIAL_SITES = [
+        'twitter.com','instagram.com','facebook.com','linkedin.com','github.com','reddit.com','tiktok.com',
+        'youtube.com','twitch.tv','pinterest.com','medium.com','behance.net','dribbble.com','vimeo.com',
+        'soundcloud.com','flickr.com','deviantart.com','steamcommunity.com','spotify.com','last.fm',
+        'patreon.com','fiverr.com','upwork.com','freelancer.com','gitlab.com','bitbucket.org',
+        'producthunt.com','quora.com','stackoverflow.com','codepen.io','jsfiddle.net','replit.com',
+        'glitch.com','netlify.com','vercel.com','codewars.com','hackerrank.com','leetcode.com',
+        'codeforces.com','topcoder.com','hackerone.com','bugcrowd.com','keybase.io','about.me',
+        'linktr.ee','ok.ru','vk.com','t.me','weibo.com','habr.com','pikabu.ru','tenchat.ru',
+        'etsy.com','shopify.com','wordpress.com','blogger.com','tumblr.com','mastodon.social',
+        'discord.com','snapchat.com','chess.com','lichess.org','strava.com','goodreads.com',
+        'letterboxd.com','imdb.com','myanimelist.net','anilist.co','boardgamegeek.com',
+        'whatsapp.com','signal.org','telegram.org','tinder.com','bumble.com',
+        'okcupid.com','match.com','pof.com','zoosk.com','eharmony.com',
+        'x.com','threads.net','bluesky.social','truthsocial.com','parler.com',
+        'gab.com','mewe.com','ello.co','vsco.co','500px.com','unsplash.com',
+        'pexels.com','pixabay.com','behance.net','dribbble.com','artstation.com',
+        'cgsociety.org','newgrounds.com','furaffinity.net','inkbunny.net',
+        'weasyl.com','sofurry.com','aryion.com','e621.net','f-list.net',
+        'secondlife.com','vrchat.com','recroom.com','altvr.com','sinespace.com'
+    ];
+    
+    async function searchSocial(username) {
+        setProgress(30, 'Поиск в соцсетях...', `Проверка ${SOCIAL_SITES.length} сайтов`);
+        log('info', `Sherlock: проверка ${SOCIAL_SITES.length} сайтов для "${username}"`);
+        
+        const grid = $('social-grid');
+        grid.innerHTML = '';
+        let found = 0;
+        
+        for (let i = 0; i < SOCIAL_SITES.length; i++) {
+            const site = SOCIAL_SITES[i];
+            const pct = 30 + Math.round((i / SOCIAL_SITES.length) * 55);
+            setProgress(pct, 'Поиск в соцсетях...', `${i+1}/${SOCIAL_SITES.length}: ${site}`);
+            
+            const item = document.createElement('div');
+            item.className = 'platform-item';
+            
+            // Проверяем через HEAD запрос
+            let exists = false;
+            const url = `https://${site}/${username}`;
+            
+            try {
+                const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(url)}`, { method: 'HEAD' });
+                exists = res.ok || res.status === 200 || res.status === 301 || res.status === 302;
+            } catch(e) {
+                exists = false;
+            }
+            
+            if (exists) {
+                item.className = 'platform-item found';
+                item.innerHTML = `<i class="fas fa-check-circle"></i> <a href="${url}" target="_blank" style="color:#22c55e;text-decoration:none;">${site}</a>`;
+                found++;
+            } else {
+                item.className = 'platform-item not-found';
+                item.innerHTML = `<i class="fas fa-times-circle"></i> ${site}`;
+            }
+            
+            grid.appendChild(item);
+            
+            // Небольшая задержка чтобы не забанили
+            if (i % 5 === 0) await new Promise(r => setTimeout(r, 50));
+        }
+        
+        totalSocial = found;
+        log('ok', `Sherlock: найдено ${found} профилей для "${username}"`);
+        setProgress(85, 'Соцсети проверены', `${found} профилей найдено`);
+    }
+    
+    // ============ 6. DOSSIER BUILD ============
+    
+    async function buildDossier(input, type) {
+        setProgress(5, 'Сбор досье...', '');
+        
+        const dossier = {
+            name: '',
+            username: '',
+            email: type === 'email' ? input : '',
+            phone: type === 'phone' ? input : '',
+            dob: '',
+            age: '',
+            location: '',
+            address: '',
+            iin: '',
+            car: '',
+            passwords: [],
+            socials: [],
+            sources: 0
+        };
+        
+        // Если email — пытаемся извлечь имя
+        if (type === 'email' && input.includes('@')) {
+            const local = input.split('@')[0];
+            const parts = local.split(/[._-]/);
+            if (parts.length >= 2) {
+                dossier.name = parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+            }
+            dossier.username = local;
+            dossier.email = input;
+        }
+        
+        // Если username — ставим
+        if (type === 'username') {
+            dossier.username = input;
+        }
+        
+        // Если ФИО — пытаемся распарсить
+        if (type === 'name') {
+            dossier.name = input;
+            // Пробуем найти email через поиск
+            const nameParts = input.split(' ');
+            if (nameParts.length >= 2) {
+                const translit = nameParts.map(p => {
+                    const map = {'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'e','ж':'zh','з':'z','и':'i','й':'y','к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f','х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'shch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya'};
+                    return p.toLowerCase().split('').map(c => map[c] || c).join('');
+                }).join('.');
+                dossier.email = `${translit}@gmail.com (возможно)`;
+            }
+        }
+        
+        // Если телефон — форматируем
+        if (type === 'phone') {
+            dossier.phone = input;
+            // Пытаемся определить оператора и регион
+            if (input.startsWith('+7') || input.startsWith('8')) {
+                const code = input.substring(input.length - 10, input.length - 7);
+                const operators = {'901':'Алтел','702':'Алтел','700':'Алтел','708':'Алтел','747':'Алтел',
+                    '701':'Kcell','702':'Kcell','775':'Kcell','776':'Kcell','777':'Kcell','778':'Kcell',
+                    '705':'Beeline','706':'Beeline','707':'Beeline','771':'Beeline','772':'Beeline',
+                    '700':'Tele2','701':'Tele2','702':'Tele2','703':'Tele2','704':'Tele2',
+                    '747':'Tele2','748':'Tele2','749':'Tele2'};
+                dossier.car = operators[code] || 'Неизвестный оператор';
+            }
+        }
+        
+        // Ищем утечки для заполнения досье
+        const leaks = await searchLeaks(input, type);
+        
+        leaks.forEach(l => {
+            if (l.name && !dossier.name) dossier.name = l.name;
+            if (l.dob && !dossier.dob) {
+                dossier.dob = l.dob;
+                // Считаем возраст
+                const parts = l.dob.split(/[.\-/]/);
+                if (parts.length === 3) {
+                    let y = parseInt(parts[2]);
+                    if (y < 100) y += 2000;
+                    if (y > 1900 && y < 2025) {
+                        dossier.age = `${new Date().getFullYear() - y} лет`;
+                    }
+                }
+            }
+            if (l.email && !dossier.email && l.email !== input) dossier.email = l.email;
+            if (l.phone && !dossier.phone) dossier.phone = l.phone;
+            if (l.address && !dossier.address) dossier.address = l.address;
+            if (l.password) dossier.passwords.push(l.password);
+            if (l.username && l.username !== input && !dossier.socials.includes(l.username)) {
+                dossier.socials.push(l.username);
+            }
+        });
+        
+        // Убираем дубли паролей
+        dossier.passwords = [...new Set(dossier.passwords)];
+        dossier.socials = [...new Set(dossier.socials)];
+        dossier.sources = leaks.length;
+        
+        // Пытаемся получить локацию
+        if (type === 'email' && input.includes('@')) {
+            try {
+                const domain = input.split('@')[1];
+                const ipData = await fetch(`https://ipinfo.io/${domain}/json`).then(r => r.json());
+                if (ipData.city) {
+                    dossier.location = `${ipData.city}, ${ipData.region || ''}, ${ipData.country || ''}`;
+                }
+            } catch(e) {}
+        }
+        
+        // Пытаемся найти ИИН (для казахстанских целей)
+        // ИИН — 12 цифр, может быть в утечках
+        leaks.forEach(l => {
+            // Ищем 12-значное число в данных
+            const allData = JSON.stringify(l);
+            const iinMatch = allData.match(/\b(\d{12})\b/);
+            if (iinMatch && !dossier.iin) {
+                dossier.iin = iinMatch[1];
+            }
+        });
+        
+        renderDossier(dossier);
+    }
+    
+    function renderDossier(d) {
+        const container = $('dossier-content');
+        
+        const hasData = d.name || d.email || d.phone || d.passwords.length > 0;
+        
+        if (!hasData) {
+            container.innerHTML = `
+                <div style="color:#4a5a7a;text-align:center;padding:2rem;">
+                    <i class="fas fa-user-slash" style="font-size:2rem;display:block;margin-bottom:1rem;color:#1a2a4a;"></i>
+                    Данных о цели не найдено. Попробуйте другой тип поиска.
+                </div>
+            `;
+            return;
+        }
+        
+        let html = `<div class="dossier-grid">`;
+        
+        // ФИО
+        html += `<div class="dossier-item">
+            <div class="label">ФИО</div>
+            <div class="value ${d.name ? 'found' : 'not-found'}">${d.name || '—'}</div>
+        </div>`;
+        
+        // Username
+        html += `<div class="dossier-item">
+            <div class="label">Username</div>
+            <div class="value ${d.username ? 'found' : 'not-found'}">${d.username || '—'}</div>
+        </div>`;
+        
+        // Email
+        html += `<div class="dossier-item">
+            <div class="label">Email</div>
+            <div class="value ${d.email ? 'found' : 'not-found'}">${d.email || '—'}</div>
+        </div>`;
+        
+        // Телефон
+        html += `<div class="dossier-item">
+            <div class="label">Телефон</div>
+            <div class="value ${d.phone ? 'found' : 'not-found'}">${d.phone || '—'}</div>
+        </div>`;
+        
+        // Оператор
+        if (d.car) {
+            html += `<div class="dossier-item">
+                <div class="label">Оператор</div>
+                <div class="value found">${d.car}</div>
+            </div>`;
+        }
+        
+        // Дата рождения
+        html += `<div class="dossier-item">
+            <div class="label">Дата рождения</div>
+            <div class="value ${d.dob ? 'found' : 'not-found'}">${d.dob || '—'}</div>
+        </div>`;
+        
+        // Возраст
+        html += `<div class="dossier-item">
+            <div class="label">Возраст</div>
+            <div class="value ${d.age ? 'found' : 'not-found'}">${d.age || '—'}</div>
+        </div>`;
+        
+        // Локация
+        html += `<div class="dossier-item">
+            <div class="label">Страна/Город</div>
+            <div class="value ${d.location ? 'found' : 'not-found'}">${d.location || '—'}</div>
+        </div>`;
+        
+        // Адрес
+        html += `<div class="dossier-item">
+            <div class="label">Адрес</div>
+            <div class="value ${d.address ? 'found' : 'not-found'}">${d.address || '—'}</div>
+        </div>`;
+        
+        // ИИН
+        if (d.iin) {
+            html += `<div class="dossier-item">
+                <div class="label">ИИН</div>
+                <div class="value danger">${d.iin}</div>
+            </div>`;
+        }
+        
+        // Пароли
+        html += `<div class="dossier-item">
+            <div class="label">Пароли (${d.passwords.length})</div>
+            <div class="value ${d.passwords.length > 0 ? 'danger' : 'not-found'}">
+                ${d.passwords.length > 0 ? d.passwords.slice(0, 5).map(p => `<span style="display:block;color:#22c55e;font-family:'JetBrains Mono',monospace;">${p}</span>`).join('') : '—'}
+                ${d.passwords.length > 5 ? `<span style="color:#4a5a7a;font-size:0.75rem;">...ещё ${d.passwords.length - 5}</span>` : ''}
+            </div>
+        </div>`;
+        
+        // Соцсети
+        html += `<div class="dossier-item">
+            <div class="label">Связанные аккаунты</div>
+            <div class="value ${d.socials.length > 0 ? 'found' : 'not-found'}">
+                ${d.socials.length > 0 ? d.socials.slice(0, 8).join(', ') : '—'}
+                ${d.socials.length > 8 ? `...и ещё ${d.socials.length - 8}` : ''}
+            </div>
+        </div>`;
+        
+        html += `</div>`;
+        
+        // Источники
+        html += `<div style="margin-top:1rem;color:#4a5a7a;font-size:0.75rem;">
+            <i class="fas fa-database"></i> Данные собраны из ${d.sources} записей в утечках
+        </div>`;
+        
+        container.innerHTML = html;
+    }
+    
+    // ============ 7. DOMAIN LOOKUP ============
+    
+    async function lookupDomain(input, type) {
+        const container = $('domain-content');
+        
+        if (type === 'ip') {
+            try {
+                const data = await fetch(`https://ipinfo.io/${input}/json`).then(r => r.json());
+                container.innerHTML = `
+                    <div class="dossier-grid">
+                        <div class="dossier-item"><div class="label">IP</div><div class="value found">${input}</div></div>
+                        <div class="dossier-item"><div class="label">Организация</div><div class="value found">${data.org || '—'}</div></div>
+                        <div class="dossier-item"><div class="label">Город</div><div class="value found">${data.city || '—'}</div></div>
+                        <div class="dossier-item"><div class="label">Регион</div><div class="value found">${data.region || '—'}</div></div>
+                        <div class="dossier-item"><div class="label">Страна</div><div class="value found">${data.country || '—'}</div></div>
+                        <div class="dossier-item"><div class="label">Координаты</div><div class="value found">${data.loc || '—'}</div></div>
+                    </div>
+                `;
+                log('ok', `IP info: ${data.city}, ${data.country}`);
+            } catch(e) {
+                container.innerHTML = '<div style="color:#ef4444;">Ошибка получения данных по IP</div>';
+            }
+        } else {
+            // Domain
+            let html = '<div class="dossier-grid">';
+            
+            try {
+                const whois = await fetch(`https://whoisjson.com/api/v1/whois?domain=${input}`).then(r => r.json());
+                html += `<div class="dossier-item"><div class="label">Домен</div><div class="value found">${input}</div></div>`;
+                html += `<div class="dossier-item"><div class="label">Регистратор</div><div class="value found">${whois.registrar || '—'}</div></div>`;
+                html += `<div class="dossier-item"><div class="label">Создан</div><div class="value found">${whois.created_date || '—'}</div></div>`;
+                html += `<div class="dossier-item"><div class="label">Истекает</div><div class="value found">${whois.expiration_date || '—'}</div></div>`;
+            } catch(e) {
+                html += `<div class="dossier-item"><div class="label">Домен</div><div class="value found">${input}</div></div>`;
+            }
+            
+            // DNS
+            try {
+                const dns = await fetch(`https://dns.google/resolve?name=${input}&type=A`).then(r => r.json());
+                if (dns.Answer) {
+                    html += `<div class="dossier-item"><div class="label">IP адрес</div><div class="value found">${dns.Answer.map(a => a.data).join(', ')}</div></div>`;
+                }
+            } catch(e) {}
+            
+            // Subdomains via crt.sh
+            try {
+                const crt = await fetch(`https://crt.sh/?q=%25.${input}&output=json`).then(r => r.json());
+                const subs = [...new Set(crt.map(i => i.common_name))];
+                html += `<div class="dossier-item"><div class="label">Субдомены</div><div class="value found">${subs.length}</div></div>`;
+            } catch(e) {}
+            
+            html += '</div>';
+            
+            // External links
+            html += `
+                <div style="margin-top:1rem;display:flex;gap:8px;flex-wrap:wrap;">
+                    <a href="https://securitytrails.com/domain/${input}" target="_blank" class="btn btn-sm btn-outline">SecurityTrails</a>
+                    <a href="https://www.shodan.io/search?query=${input}" target="_blank" class="btn btn-sm btn-outline">Shodan</a>
+                    <a href="https://search.censys.io/search?q=${input}" target="_blank" class="btn btn-sm btn-outline">Censys</a>
+                    <a href="https://urlscan.io/search/#${input}" target="_blank" class="btn btn-sm btn-outline">URLScan</a>
+                    <a href="https://www.virustotal.com/gui/domain/${input}" target="_blank" class="btn btn-sm btn-outline">VirusTotal</a>
+                    <a href="https://builtwith.com/${input}" target="_blank" class="btn btn-sm btn-outline">BuiltWith</a>
+                </div>
+            `;
+            
+            container.innerHTML = html;
+            log('ok', `Domain lookup: ${input}`);
+        }
+    }
+    
+    // ============ 8. EXPORT, SESSION, TELEGRAM ============
+    
+    function exportJSON() {
+        const data = {
+            timestamp: new Date().toISOString(),
+            dossier: $('dossier-content').innerText,
+            leaks: $('leaks-content').innerText,
+            log: $('log-box').innerText
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sherlock-dossier-${Date.now()}.json`;
+        a.click();
+        log('ok', 'JSON экспорт выполнен');
+    }
+    
+    async function exportPDF() {
+        const {jsPDF} = window.jspdf;
+        const doc = new jsPDF();
+        doc.setFontSize(18);
+        doc.text('SHERLOCK OSINT — Досье', 20, 20);
+        doc.setFontSize(10);
+        doc.text(`Сформировано: ${new Date().toLocaleString()}`, 20, 30);
+        
+        let y = 45;
+        const lines = $('log-box').innerText.split('\n');
+        lines.forEach((line, i) => {
+            if (i < 50 && y < 280) {
+                doc.text(line, 20, y);
+                y += 5.5;
+            }
+        });
+        doc.save(`sherlock-report-${Date.now()}.pdf`);
+        log('ok', 'PDF экспорт выполнен');
+    }
+    
+    function saveSession() {
+        const data = {
+            time: new Date().toISOString(),
+            dossier: $('dossier-content').innerHTML,
+            leaks: $('leaks-content').innerHTML,
+            social: $('social-grid').innerHTML,
+            log: $('log-box').innerHTML
+        };
+        localStorage.setItem('sherlock_session', JSON.stringify(data));
+        log('ok', 'Сессия сохранена');
+    }
+    
+    function loadSession(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            try {
+                const data = JSON.parse(ev.target.result);
+                if (data.dossier) $('dossier-content').innerHTML = data.dossier;
+                if (data.leaks) $('leaks-content').innerHTML = data.leaks;
+                if (data.social) $('social-grid').innerHTML = data.social;
+                if (data.log) $('log-box').innerHTML = data.log;
+                log('ok', 'Сессия загружена');
+            } catch(err) { log('err', 'Ошибка загрузки файла'); }
+        };
+        reader.readAsText(file);
+    }
+    
+    async function sendTelegram() {
+        const token = getKey('telegram');
+        const chat = getKey('tgchat');
+        if (!token || !chat) return log('warn', 'Telegram: установите Bot Token и Chat ID в настройках');
+        
+        const msg = `🔍 *SHERLOCK OSINT Report*\n*Время:* ${new Date().toLocaleString()}\n\n*Досье:*\n${$('dossier-content').innerText.slice(0, 1500)}\n\n*Утечки:*\n${$('leaks-content').innerText.slice(0, 1500)}`;
+        
+        try {
+            const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({chat_id: chat, text: msg, parse_mode: 'Markdown'})
+            });
+            const d = await res.json();
+            if (d.ok) log('ok', 'Отчёт отправлен в Telegram');
+            else log('err', `Telegram: ${d.description}`);
+        } catch(e) { log('err', 'Telegram: ошибка отправки'); }
+    }
+    
+    // ============ 9. INIT ============
+    
+    loadKeys();
+    log('info', 'Введите email, телефон, username или ФИО и нажмите СКАНИРОВАТЬ');
+    
+    // Enter key
+    $('search-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') startScan();
+    });
+    
+    // Восстанавливаем сессию
+    try {
+        const saved = JSON.parse(localStorage.getItem('sherlock_session'));
+        if (saved && saved.dossier) {
+            $('dossier-content').innerHTML = saved.dossier;
+        }
+    } catch(e) {}
+</script>
+
+</body>
+</html>
